@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://chainkinetics.org/schema/result.schema.json",
+  "$id": "https://raw.githubusercontent.com/okronley/ChainKinetics/main/schema/result.schema.json",
   "title": "ChainKinetics Result",
   "description": "A ChainKinetics measurement result. SPDX-License-Identifier: CC0-1.0. Conforms to the ChainKinetics Open Standard (spec sections 1, 2a, 2b, 2d, 5a, 6, 7).",
   "type": "object",
