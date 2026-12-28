@@ -366,7 +366,7 @@ def main():
             "calibration": {
                 "method": "extrinsic via shared fiducial (spec 2d)",
                 "fiducial": "checkerboard/ChArUco",
-                "baseline_band": args.baseline_band,
+                **({"baseline_band": args.baseline_band} if args.baseline_band else {}),
             },
         },
         "athlete": {
