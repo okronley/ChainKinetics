@@ -20,6 +20,11 @@ INPUTS (OpenSim text formats -- no OpenSim install required):
     --markers    <.trc>        (optional) 3D marker positions, for the depth standard
     --standard   <.yaml>       movement standard (default: ../movement-standards/back_squat.yaml)
     --mass-kg    <float>       athlete body mass, required (for W/kg)
+    --consent-recorded         state that informed consent was obtained before recording
+    --minor      yes|no        state whether the athlete is a minor
+
+Consent and minor status are written only when stated on the command line; the script
+never assumes them (spec 6a).
 
 =======================  HONESTY / PROVISIONAL  =======================
 Do NOT ship these numbers to a leaderboard as-is:
@@ -281,6 +286,33 @@ def q(value, unit, frac):
 
 
 # ----------------------------------------------------------------------
+# Consent (spec 6a)
+# ----------------------------------------------------------------------
+def consent_block(consent_recorded, minor):
+    """Record only what the operator stated; leave out what is unknown.
+
+    public_leaderboard_optin stays False: opting in is separate from capture consent
+    (spec 6a), and this script has no way to record it.
+    """
+    block = {"public_leaderboard_optin": False}
+    if consent_recorded:
+        block["recorded_consent"] = True
+    if minor is not None:
+        block["is_minor"] = minor == "yes"
+
+    unknown = []
+    if not consent_recorded:
+        whose = "guardian consent" if minor == "yes" else "consent"
+        unknown.append(f"{whose} (--consent-recorded)")
+    if minor is None:
+        unknown.append("minor status (--minor yes|no)")
+    if unknown:
+        warnings.warn("Not stated, so left out of the result: " + "; ".join(unknown)
+                      + ". Spec 6a requires informed consent before recording.")
+    return block
+
+
+# ----------------------------------------------------------------------
 # Result assembly
 # ----------------------------------------------------------------------
 def main():
@@ -292,6 +324,11 @@ def main():
     ap.add_argument("--standard", default=str(here.parent / "movement-standards" / "back_squat.yaml"))
     ap.add_argument("--mass-kg", type=float, required=True)
     ap.add_argument("--height-m", type=float)
+    ap.add_argument("--consent-recorded", action="store_true",
+                    help="Informed consent was obtained before recording (for a minor, the "
+                         "guardian's consent). If not given, the result says nothing about consent.")
+    ap.add_argument("--minor", choices=["yes", "no"],
+                    help="Whether the athlete is a minor. If not given, the result leaves it out.")
     ap.add_argument("--load-kg", type=float, default=0.0, help="External barbell load")
     ap.add_argument("--tier", type=int, default=2, choices=[1, 2, 3])
     ap.add_argument("--profile", default="training", choices=["training", "sanctioned", "reference"])
@@ -372,7 +409,7 @@ def main():
         "athlete": {
             "mass_kg": mass,
             **({"height_m": args.height_m} if args.height_m else {}),
-            "consent": {"recorded_consent": True, "public_leaderboard_optin": False, "is_minor": False},
+            "consent": consent_block(args.consent_recorded, args.minor),
         },
         "external_load": {
             "type": "barbell" if args.load_kg > 0 else "bodyweight",

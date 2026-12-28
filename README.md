@@ -31,6 +31,13 @@ python3 reference-impl/chainkinetics_ref.py \
 
 Without `--markers`, squat depth falls back to a knee-angle proxy, which is not the written standard.
 
+The script never assumes consent or age. Add these when they are true for the athlete:
+
+- `--consent-recorded`: informed consent was obtained before recording. For a minor, this means the guardian's consent.
+- `--minor yes` or `--minor no`: whether the athlete is a minor.
+
+Anything you don't state is left out of the result, with a warning. The result always says the athlete has not opted in to a public leaderboard.
+
 To check rep detection on the included recording, which has joint angles only:
 
 ```sh
