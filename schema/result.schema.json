@@ -1,0 +1,225 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chainkinetics.org/schema/result.schema.json",
+  "title": "ChainKinetics Result",
+  "description": "A ChainKinetics measurement result. SPDX-License-Identifier: CC0-1.0. Conforms to the ChainKinetics Open Standard (spec sections 1, 2a, 2b, 2d, 5a, 6, 7).",
+  "type": "object",
+  "$defs": {
+    "quantity": {
+      "type": "object",
+      "description": "A measured quantity with unit and uncertainty. Spec 5a requires uncertainty on every reported number.",
+      "required": ["value", "unit", "uncertainty"],
+      "properties": {
+        "value": { "type": "number" },
+        "unit": { "type": "string" },
+        "uncertainty": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Half-width of the uncertainty interval, same unit as value."
+        },
+        "uncertainty_kind": {
+          "type": "string",
+          "description": "e.g. 'provisional', '1-sigma', '95%-CI'."
+        }
+      }
+    }
+  },
+  "required": [
+    "chainkinetics_version",
+    "generated_by",
+    "capture",
+    "athlete",
+    "external_load",
+    "dynamics_model",
+    "movement_standard",
+    "profile",
+    "efforts",
+    "aggregate"
+  ],
+  "properties": {
+    "chainkinetics_version": { "type": "string" },
+    "result_schema_version": { "type": "string", "default": "0.1" },
+
+    "generated_by": {
+      "type": "object",
+      "required": ["reference_impl", "version"],
+      "properties": {
+        "reference_impl": { "type": "string" },
+        "version": { "type": "string" },
+        "generated_at": { "type": "string", "format": "date-time" },
+        "source_files": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+
+    "capture": {
+      "type": "object",
+      "description": "Spec 2 tiers, 2d calibration/geometry.",
+      "required": ["tier", "devices"],
+      "properties": {
+        "tier": { "type": "integer", "enum": [1, 2, 3] },
+        "devices": { "type": "integer", "minimum": 1 },
+        "calibration": {
+          "type": "object",
+          "properties": {
+            "method": { "type": "string" },
+            "fiducial": { "type": "string" },
+            "baseline_angle_deg": { "type": "number" },
+            "baseline_band": {
+              "type": "string",
+              "enum": ["best", "better", "good", "fail"]
+            }
+          }
+        }
+      }
+    },
+
+    "athlete": {
+      "type": "object",
+      "required": ["mass_kg"],
+      "properties": {
+        "mass_kg": { "type": "number", "exclusiveMinimum": 0 },
+        "height_m": { "type": "number", "exclusiveMinimum": 0 },
+        "consent": {
+          "type": "object",
+          "description": "Spec 6a governance.",
+          "properties": {
+            "recorded_consent": { "type": "boolean" },
+            "public_leaderboard_optin": { "type": "boolean" },
+            "is_minor": { "type": "boolean" }
+          }
+        }
+      }
+    },
+
+    "external_load": {
+      "type": "object",
+      "description": "Spec 2a external load and contact model.",
+      "required": ["type", "mass_kg", "force_model", "force_distribution"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["barbell", "dumbbell", "kettlebell", "cable", "machine", "bodyweight", "other"]
+        },
+        "mass_kg": { "type": "number", "minimum": 0 },
+        "contact_points": { "type": "string" },
+        "load_tracking": { "type": "string" },
+        "force_model": { "type": "string" },
+        "force_distribution": {
+          "type": "object",
+          "required": ["method"],
+          "properties": {
+            "method": {
+              "type": "string",
+              "enum": ["assumed_symmetric", "inferred_from_com", "measured_per_foot"]
+            },
+            "notes": { "type": "string" }
+          }
+        },
+        "assumptions": { "type": "string" }
+      }
+    },
+
+    "dynamics_model": {
+      "type": "object",
+      "description": "Spec 2b dynamics model disclosure.",
+      "required": [
+        "ground_reaction_input",
+        "filtering_method",
+        "cutoff_frequency_hz",
+        "differentiation_method",
+        "uncertainty_method"
+      ],
+      "properties": {
+        "segment_model": { "type": "string" },
+        "anthropometric_source": { "type": "string" },
+        "filtering_method": { "type": "string" },
+        "cutoff_frequency_hz": { "type": "number" },
+        "differentiation_method": { "type": "string" },
+        "ground_reaction_input": {
+          "type": "string",
+          "enum": ["measured", "inferred", "modeled"]
+        },
+        "uncertainty_method": { "type": "string" },
+        "chain_joints": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Coordinate DOFs summed for CPM/CTT, taken from the movement standard."
+        }
+      }
+    },
+
+    "movement_standard": {
+      "type": "object",
+      "required": ["id", "version"],
+      "properties": {
+        "id": { "type": "string" },
+        "version": { "type": "integer" },
+        "ref": { "type": "string", "description": "Canonical '<id>@<version>' per spec 7.1." }
+      }
+    },
+
+    "profile": {
+      "type": "string",
+      "enum": ["training", "sanctioned", "reference"],
+      "description": "Spec 6 conformance profile."
+    },
+
+    "efforts": {
+      "type": "array",
+      "description": "One entry per detected effort (rep or hold).",
+      "items": {
+        "type": "object",
+        "required": ["index", "type", "valid", "metrics"],
+        "properties": {
+          "index": { "type": "integer" },
+          "type": { "type": "string", "enum": ["rep", "hold"] },
+          "valid": { "type": "boolean" },
+          "review_flag": {
+            "type": "boolean",
+            "description": "Spec 7.3: within-uncertainty-band, routed to review."
+          },
+          "uncounted_reason": { "type": "string" },
+          "window": {
+            "type": "object",
+            "properties": {
+              "t_start": { "type": "number" },
+              "t_end": { "type": "number" }
+            }
+          },
+          "validity_detail": {
+            "type": "object",
+            "description": "Spec 5 transparency: measured vs required at the decision point.",
+            "properties": {
+              "measured": { "type": "object" },
+              "required": { "type": "object" }
+            }
+          },
+          "metrics": {
+            "type": "object",
+            "properties": {
+              "cpm_peak": { "$ref": "#/$defs/quantity" },
+              "cpm_mean": { "$ref": "#/$defs/quantity" },
+              "cwm": { "$ref": "#/$defs/quantity" },
+              "ctt": { "$ref": "#/$defs/quantity" },
+              "specific_cpm_peak": { "$ref": "#/$defs/quantity" },
+              "specific_ctt": { "$ref": "#/$defs/quantity" }
+            }
+          }
+        }
+      }
+    },
+
+    "aggregate": {
+      "type": "object",
+      "description": "Totals across VALID efforts only.",
+      "properties": {
+        "valid_effort_count": { "type": "integer" },
+        "cwm_total": { "$ref": "#/$defs/quantity" },
+        "ctt_total": { "$ref": "#/$defs/quantity" },
+        "cpm_peak": { "$ref": "#/$defs/quantity" },
+        "specific_cpm_peak": { "$ref": "#/$defs/quantity" },
+        "specific_ctt_total": { "$ref": "#/$defs/quantity" }
+      }
+    }
+  }
+}
