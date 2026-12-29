@@ -38,7 +38,7 @@
   ],
   "properties": {
     "chainkinetics_version": { "type": "string" },
-    "result_schema_version": { "type": "string", "default": "0.1" },
+    "result_schema_version": { "type": "string", "default": "0.2" },
 
     "generated_by": {
       "type": "object",
@@ -54,7 +54,7 @@
     "capture": {
       "type": "object",
       "description": "Spec 2 tiers, 2d calibration/geometry.",
-      "required": ["tier", "devices"],
+      "required": ["tier"],
       "properties": {
         "tier": { "type": "integer", "enum": [1, 2, 3] },
         "devices": { "type": "integer", "minimum": 1 },
@@ -94,7 +94,7 @@
     "external_load": {
       "type": "object",
       "description": "Spec 2a external load and contact model.",
-      "required": ["type", "mass_kg", "force_model", "force_distribution"],
+      "required": ["type", "mass_kg"],
       "properties": {
         "type": {
           "type": "string",

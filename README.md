@@ -10,7 +10,7 @@ An open standard for reporting full-chain mechanical output in SI units, aimed a
 
 ## Status
 
-Draft. The reference implementation reports placeholder uncertainty, not validated error propagation, so do not use its numbers for ranking. The full specification text is not in this repository yet.
+Draft. The reference implementation reports placeholder uncertainty, not validated error propagation, so do not use its numbers for ranking. For the same reason it cannot write a `sanctioned` result yet. The full specification text is not in this repository yet.
 
 Open objections, and what would settle each, are in `OBJECTIONS.md`. Read that file before changing the schema, a movement standard, or the reference implementation.
 
@@ -18,8 +18,8 @@ Open objections, and what would settle each, are in `OBJECTIONS.md`. Read that f
 
 - `schema/result.schema.json`: format of a ChainKinetics result
 - `movement-standards/back_squat.yaml`: back squat rules
-- `movement-standards/wall_ball.yaml`: wall ball rules, a draft that has not been validated. The reference implementation does not read its ball-contact or target-hit rules yet.
-- `reference-impl/`: Python reference implementation
+- `movement-standards/wall_ball.yaml`: wall ball rules, a draft that has not been validated. The reference implementation refuses it, because it does not read the ball-contact or target-hit rules yet.
+- `reference-impl/`: Python reference implementation and its tests
 - `validation/`: a rep-detection check and one OpenCap example recording
 - `OBJECTIONS.md`: open objections. Read before changing the schema, a movement standard, or the reference implementation.
 
@@ -28,18 +28,47 @@ Open objections, and what would settle each, are in `OBJECTIONS.md`. Read that f
 ```sh
 python3 -m pip install -r reference-impl/requirements.txt
 python3 reference-impl/chainkinetics_ref.py \
-  --kinematics angles.mot --kinetics moments.sto --markers markers.trc \
-  --mass-kg 80 --load-kg 60 --out result.json
+  --kinematics angles.mot --kinetics moments.sto \
+  --markers markers.trc --marker-confidence confidence.sto --depth-uncertainty-m 0.02 \
+  --mass-kg 80 --load-kg 60 --tier 2 --grf-input modeled --out result.json
 ```
 
-Without `--markers`, squat depth falls back to a knee-angle proxy, which is not the written standard.
+The values above are examples, not recommendations.
+
+- `--marker-confidence`: how sure the capture was of each marker, from 0 to 1. It is an OpenSim `.sto` table with a `time` column and one column per hip and knee marker, named as in the `.trc` file. The squat standard needs at least 0.80. A `.trc` file has no place for confidence, so an OpenCap export needs this file made separately.
+- `--depth-uncertainty-m`: how far off the hip-to-knee height difference could be, in meters. A rep closer to the depth line than this is held for review and not counted.
+- `--grf-input`: whether the ground reaction behind the moments was `measured`, `inferred` or `modeled`.
+
+### When it refuses
+
+A result names a standard only when every rule of that standard was run. Otherwise the script says what is wrong and writes nothing. It refuses when:
+
+- a joint of the standard has no angle or no moment column
+- the standard has a rule the script does not carry out, as `wall_ball.yaml` does
+- markers, marker confidence or depth uncertainty are missing. A knee angle is never used in place of the depth rule.
+- a hip or knee marker is missing on either side. Each hip is compared with the knee on its own side, and the shallower side decides. The standard does not say how to combine the sides, so this is the script's own cautious reading.
+- the moments, markers or confidence do not cover a whole rep, or skip more than 0.083 s inside it (half a cycle at the standard's 6 Hz cutoff)
+- `--profile sanctioned` is asked for
+
+### What it leaves out
 
 The script never assumes consent or age. Add these when they are true for the athlete:
 
 - `--consent-recorded`: informed consent was obtained before recording. For a minor, this means the guardian's consent.
 - `--minor yes` or `--minor no`: whether the athlete is a minor.
 
+The same goes for the capture and the models. Add what you know: `--devices`, `--calibration-method`, `--fiducial`, `--baseline-band`, `--contact-points`, `--force-model`, `--force-distribution`, `--segment-model`, `--anthropometry`, `--height-m`.
+
 Anything you don't state is left out of the result, with a warning. The result always says the athlete has not opted in to a public leaderboard.
+
+### Checks
+
+To run the tests, which use synthetic squats:
+
+```sh
+python3 -m pip install -r reference-impl/requirements.txt 'jsonschema>=4'
+python3 reference-impl/test_chainkinetics_ref.py
+```
 
 To check rep detection on the included recording, which has joint angles only:
 
