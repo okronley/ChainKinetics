@@ -20,8 +20,9 @@ Open objections, and what would settle each, are in `OBJECTIONS.md`. Read that f
 - `movement-standards/back_squat.yaml`: back squat rules
 - `movement-standards/wall_ball.yaml`: wall ball rules, a draft that has not been validated. The reference implementation does not read its ball-contact or target-hit rules yet.
 - `reference-impl/`: Python reference implementation
-- `validation/`: a rep-detection check and one OpenCap example recording
-- `OBJECTIONS.md`: open objections. Read before changing the schema, a movement standard, or the reference implementation.
+- `validation/`: manual checks for scoring and rep detection, plus one OpenCap example recording
+- [Review findings](FINDINGS.md) document scoring problems, design questions and checks you can rerun. Cite the finding ID in follow-up PRs.
+- [OBJECTIONS.md](OBJECTIONS.md) lists open objections. Read before changing the schema, a movement standard, or the reference implementation.
 
 ## Run it
 
