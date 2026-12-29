@@ -19,7 +19,7 @@ Open objections, and what would settle each, are in `OBJECTIONS.md`. Read that f
 - `schema/result.schema.json`: format of a ChainKinetics result
 - `movement-standards/back_squat.yaml`: back squat rules
 - `movement-standards/wall_ball.yaml`: wall ball rules, a draft that has not been validated. The reference implementation refuses it, because it does not read the ball-contact or target-hit rules yet.
-- `reference-impl/`: Python reference implementation and its tests
+- `reference-impl/`: Python reference implementation
 - `validation/`: a rep-detection check and one OpenCap example recording
 - `OBJECTIONS.md`: open objections. Read before changing the schema, a movement standard, or the reference implementation.
 
