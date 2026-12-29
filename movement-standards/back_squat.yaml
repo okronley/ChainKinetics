@@ -1,0 +1,88 @@
+# ChainKinetics movement standard
+# SPDX-License-Identifier: CC0-1.0
+# Reported as "back_squat@1" per spec 7.1  (<id>@<version>).
+
+movement: back_squat
+version: 1
+
+# --- Coordinate frame (spec 7.2) ---
+# World origin + metric scale come from the 2d calibration fiducial.
+# Up-axis is gravity. Movement conditions are evaluated in an athlete-referenced
+# frame (up = gravity; horizontal sagittal/frontal axes fixed from stance at rep start).
+coordinate_frame:
+  world_origin: calibration_fiducial      # spec 2d
+  up_axis: gravity                        # OpenSim ground frame is Y-up; vertical = Y
+  eval_frame: athlete_referenced
+
+# --- Chain DOFs summed to form CPM / CTT (spec 1, 1.1) ---
+# This is the SAGITTAL task set (the "clean" set). Adding frontal/rotational DOFs
+# (hip_adduction, hip_rotation, lumbar_bending) would capture more extraneous motion
+# and raise CPM/CWM per spec 1.1 — a deliberate choice left to the format.
+chain_joints:
+  - hip_flexion_r
+  - hip_flexion_l
+  - knee_angle_r
+  - knee_angle_l
+  - ankle_angle_r
+  - ankle_angle_l
+
+# --- Keypoints ---
+# NOTE ON CONVENTION: knee_angle below is the INTERIOR tibiofemoral angle, where
+# 180 deg = full extension (lockout). OpenSim's knee_angle coordinate is FLEXION
+# (0 = extension); the reference implementation converts interior = 180 - flexion.
+# opencap_marker lists OpenCap's own augmented-marker names, checked against the
+# opencap-processing code (Dec 2026); older generic names follow as fallbacks.
+keypoints:
+  - name: hip_crease
+    definition: hip joint center height (proxy for the hip crease), vertical (gravity) axis
+    # OpenCap augmented-marker names first (RHJC_study/LHJC_study = hip joint centers);
+    # the reference impl uses the first name present, so the older guesses stay as fallbacks.
+    opencap_marker: [RHJC_study, LHJC_study, RHJC, LHJC]
+    confidence_min: 0.80
+  - name: knee_top
+    definition: knee joint center height, vertical (gravity) axis
+    # OpenCap lateral knee markers (r_knee_study / L_knee_study). Provisional: a true knee
+    # joint center is the midpoint of lateral + medial (r_mknee_study / L_mknee_study),
+    # which the reference impl does not compute yet.
+    opencap_marker: [r_knee_study, L_knee_study, RKnee, LKnee]
+    confidence_min: 0.80
+
+confidence_aggregation: min               # the least-confident required keypoint governs
+
+temporal_smoothing:
+  method: butterworth_zero_phase          # matches the spec 2c normative reference filter
+  cutoff_frequency_hz: 6                   # Winter (2009) default for human movement; provisional
+  order: 4
+
+rep_segmentation:
+  signal: knee_angle_interior_deg          # mean of left/right where both are present
+  # a rep is one pass through the state sequence below
+
+states:
+  top:
+    condition: "knee_angle_interior_deg >= 165"    # lockout
+    min_frames: 3
+    hysteresis_deg: 3
+  bottom:
+    # depth standard: hip crease at or below the top of the knee (vertical axis)
+    condition: "hip_crease_y <= knee_top_y"
+    min_frames: 2
+    # proxy used ONLY if no marker (.trc) file is supplied (reference impl warns):
+    proxy_condition: "knee_angle_interior_deg <= 90"
+
+sequence: [top, bottom, top]
+
+invalid_partial_handling:
+  # a rep that never satisfies 'bottom' accrues ZERO to the score and is reported
+  # as uncounted (spec 4, spec 7).
+  policy: zero_and_report_uncounted
+
+uncertainty_to_passfail:
+  # if the depth margin at the bottom is within the 5a uncertainty band, the rep is
+  # routed to review (Sanctioned) or flagged (Training) instead of hard pass/fail.
+  review_if_within_band: true
+
+kinematic_envelope:                        # spec 1.1 / 7.2 — bounds extraneous motion (provisional)
+  out_of_plane_velocity_cap: null          # rad/s; null = not enforced in v1
+  joint_excursion_bounds: null             # e.g. frontal-plane knee/hip caps; null = not enforced
+  out_of_envelope_policy: flag_rep         # discount | flag_rep | none

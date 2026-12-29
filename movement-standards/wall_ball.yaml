@@ -1,0 +1,100 @@
+# ChainKinetics movement standard -- DRAFT, not yet validated
+# SPDX-License-Identifier: CC0-1.0
+# Reported as "wall_ball@1" per spec 7.1  (<id>@<version>).
+#
+# Rules follow the HYROX EN Single Rulebook R1, season 2025/26, section 9.8 Wall Balls
+# (checked Dec 14 2026): hips must descend lower than the knees at the bottom of each squat;
+# each throw must strike the target for the division; targets 2.70 m (Women, Women Pro) and
+# 3.00 m (Men, Men Pro); balls 4 kg (Women), 6 kg (Women Pro, Men), 9 kg (Men Pro).
+# Each rep starts standing tall, hips and knees fully extended, ball in both hands. After a hit
+# the racer catches the ball, or lets it drop and stands fully upright before the next squat;
+# catching it after a bounce and continuing is not allowed. Digital targets log hits; judges
+# assess start position and depth. Rules change by season: re-check before Sanctioned use.
+
+movement: wall_ball
+version: 1
+
+coordinate_frame:
+  world_origin: calibration_fiducial      # spec 2d
+  up_axis: gravity
+  eval_frame: athlete_referenced
+
+# Sagittal chain plus shoulder and elbow, because the throw is driven through the arms.
+chain_joints:
+  - hip_flexion_r
+  - hip_flexion_l
+  - knee_angle_r
+  - knee_angle_l
+  - ankle_angle_r
+  - ankle_angle_l
+  - arm_flex_r
+  - arm_flex_l
+  - elbow_flex_r
+  - elbow_flex_l
+
+# Same depth keypoints and OpenCap marker names as back_squat@1.
+keypoints:
+  - name: hip_crease
+    definition: hip joint center height (proxy for the hip crease), vertical (gravity) axis
+    opencap_marker: [RHJC_study, LHJC_study, RHJC, LHJC]
+    confidence_min: 0.80
+  - name: knee_top
+    definition: knee height (lateral knee marker, provisional), vertical (gravity) axis
+    opencap_marker: [r_knee_study, L_knee_study, RKnee, LKnee]
+    confidence_min: 0.80
+
+confidence_aggregation: min
+
+temporal_smoothing:
+  method: butterworth_zero_phase
+  cutoff_frequency_hz: 6                   # provisional; the throw may need a higher cutoff (open question)
+  order: 4
+
+# External load: the ball is coupled to the hands only between catch and release.
+load_contact:
+  contact_points: both_hands
+  phases: [catch, squat, drive, release, flight]
+  coupled_in: [catch, squat, drive]        # force model applies ball mass only in these phases
+  release_detection: null                  # open: hand-ball separation needs ball tracking
+
+# Target hit is not observable from body pose. It comes from an external source.
+target:
+  height_m:
+    women: 2.70                            # Women, Women Pro (rulebook 2025/26)
+    men: 3.00                              # Men, Men Pro (rulebook 2025/26)
+  hit_source: digital_target | ball_tracking | judge   # the rulebook uses digital targets
+  hit_required: true
+
+rep_segmentation:
+  signal: knee_angle_interior_deg          # mean of left/right where both are present
+
+states:
+  top:
+    condition: "knee_angle_interior_deg >= 165"
+    min_frames: 3
+    hysteresis_deg: 3
+  bottom:
+    condition: "hip_crease_y <= knee_top_y"   # hips below knees
+    min_frames: 2
+    proxy_condition: "knee_angle_interior_deg <= 90"
+
+sequence: [top, bottom, top]
+# A rep is valid only if the sequence completes AND a target hit is recorded between the
+# second 'top' and the next 'bottom'. A rep without a hit is a no-rep.
+validity_requires: [sequence_complete, target_hit]
+
+invalid_partial_handling:
+  policy: zero_and_report_uncounted
+
+uncertainty_to_passfail:
+  review_if_within_band: true
+
+kinematic_envelope:
+  out_of_plane_velocity_cap: null
+  joint_excursion_bounds: null
+  out_of_envelope_policy: flag_rep
+
+# Open items before this standard can be validated:
+# 1. The reference implementation does not read load_contact, target or validity_requires yet.
+# 2. No open lab dataset with force plates exists for wall balls; validation needs our own capture.
+# 3. The spec's external_load.type list has no medicine ball (spec 2a); 'other' is used until it does.
