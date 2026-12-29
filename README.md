@@ -12,6 +12,8 @@ An open standard for reporting full-chain mechanical output in SI units, aimed a
 
 Draft. The reference implementation reports placeholder uncertainty, not validated error propagation, so do not use its numbers for ranking. The full specification text is not in this repository yet.
 
+Open objections, and what would settle each, are in `OBJECTIONS.md`. Read that file before changing the schema, a movement standard, or the reference implementation.
+
 ## Contents
 
 - `schema/result.schema.json`: format of a ChainKinetics result
@@ -19,6 +21,7 @@ Draft. The reference implementation reports placeholder uncertainty, not validat
 - `movement-standards/wall_ball.yaml`: wall ball rules, a draft that has not been validated. The reference implementation does not read its ball-contact or target-hit rules yet.
 - `reference-impl/`: Python reference implementation
 - `validation/`: a rep-detection check and one OpenCap example recording
+- `OBJECTIONS.md`: open objections. Read before changing the schema, a movement standard, or the reference implementation.
 
 ## Run it
 
