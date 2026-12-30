@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Reproduce the synthetic observations in FINDINGS.md with the reference CLI.
+"""Recheck the synthetic cases in FINDINGS.md with the current reference CLI.
 
 Controls must work. The numbered cases print observations for manual review,
 so a successful exit alone says nothing about whether a finding is resolved.
@@ -115,17 +115,23 @@ def main():
         folder = Path(temp)
         t, flex = make_inputs(folder)
 
-        def run(label, moments="all", markers="paired", extra=(), angles="angles.mot", control=False):
+        def run(label, moments="all", markers="paired", extra=(), angles="angles.mot",
+                control=False, load=0, grf="modeled"):
             output = label + ".json"
             cmd = [sys.executable, "-B", str(PROGRAM), "--kinematics", angles,
-                   "--kinetics", moments + ".sto", "--mass-kg", "80", "--out", output]
+                   "--kinetics", moments + ".sto", "--mass-kg", "80", "--out", output,
+                   "--load-kg", str(load), "--tier", "2", "--grf-input", grf,
+                   "--depth-uncertainty-m", "0.01"]
             if markers:
                 cmd.extend(["--markers", markers + ".trc"])
             proc = subprocess.run([*cmd, *extra], cwd=folder, capture_output=True, text=True)
             if proc.returncode:
                 print(f"{label} exited {proc.returncode}\n{proc.stderr.strip()}")
-                if control:
+                # A deliberate refusal must not be confused with a crash or CLI usage error.
+                if control or proc.returncode != 1 or "Refused:" not in proc.stderr:
                     proc.check_returncode()
+                if (folder / output).exists():
+                    raise ValueError(f"{label} wrote a result despite refusing to score")
                 return None
             result = json.loads((folder / output).read_text())
             agg = result["aggregate"]
@@ -144,18 +150,30 @@ def main():
         rad = run("radians", angles="radians.mot", control=True)
         if base["aggregate"] != rad["aggregate"]:
             raise ValueError("Degree and radian controls produced different rounded totals")
+        print("Training rules not checked:", base["movement_standard"].get("rules_not_checked", []))
         run("CK-001 partial", moments="one")
         run("CK-002 disjoint", moments="late")
         run("CK-003 left-only", markers="left")
         run("CK-003 unpaired", markers="mixed")
-        run("CK-004 proxy", markers=None, extra=["--profile", "sanctioned"])
-        run("CK-005 no-hit", moments="wall", extra=["--standard", str(WALL), "--load-kg", "6"])
+        run("CK-004 training without markers", markers=None)
+        run("CK-004 sanctioned without markers", markers=None, extra=["--profile", "sanctioned"])
+        run("CK-005 no-hit", moments="wall", extra=["--standard", str(WALL)], load=6)
         schema_cases(base, validator)
-        metadata = run("CK-007 metadata", extra=["--grf-input", "measured", "--load-kg", "60"])
+        metadata = run("CK-007 metadata", grf="measured", load=60)
         if metadata:
             print("CK-007 GRF fields:", metadata["dynamics_model"]["ground_reaction_input"],
                   "|", metadata["external_load"].get("force_model"))
         check_window(base, t, flex)
+        negative = run("CK-011 negative load", load=-1)
+        if negative:
+            print("CK-011 external load:", negative["external_load"])
+        # An unset shell variable passed as "$confidence" can supply an empty path.
+        run("CK-012 missing confidence", extra=["--profile", "reference"])
+        blank = run("CK-012 empty confidence",
+                    extra=["--profile", "reference", "--marker-confidence", ""])
+        if blank:
+            print("CK-012 reference rules not checked:",
+                  blank["movement_standard"].get("rules_not_checked", []))
 
 
 if __name__ == "__main__":

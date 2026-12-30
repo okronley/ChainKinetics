@@ -1,21 +1,23 @@
 # Review findings
 
-Use this log to see what could change a score, what evidence we have and what would settle each question. Start with **CK-001 through CK-003**. All three can change which data the scorer uses for the same squat.
+[PR #5](https://github.com/okronley/ChainKinetics/pull/5) changed the scorer. On [`7b099e7`][recheck] it refused all five previously unsupported scoring cases (CK-001 through CK-005). **Start with CK-006, CK-011 and CK-012** for the remaining mismatches between the scorer and schema.
 
-CK-001 through CK-010 come from the Codex review of [`6b6d3ee`][revision]. Source links preserve the evidence at that revision. See [OBJECTIONS.md](OBJECTIONS.md) for the current status of each related objection and the maintainer’s decisions.
+CK-001 through CK-010 preserve the original review of [`6b6d3ee`][revision]. The last column summarizes the rerun. Each update names the revision checked. [OBJECTIONS.md](OBJECTIONS.md) records the status of each objection and the maintainer’s decisions.
 
-| ID | Related objection | Finding or question |
-| --- | --- | --- |
-| [CK-001](#ck-001) | [OBJ-003][obj3] | A single joint can count as a full squat chain |
-| [CK-002](#ck-002) | [OBJ-005][obj5] | The angle and moment recordings can be completely out of sync |
-| [CK-003](#ck-003) | [OBJ-003][obj3] | Depth can pair a right hip with a left knee |
-| [CK-004](#ck-004) | [OBJ-003][obj3], [OBJ-004][obj4] | A knee-angle estimate can pass as a sanctioned squat |
-| [CK-005](#ck-005) | [OBJ-003][obj3] | A wall ball can count without a recorded hit |
-| [CK-006](#ck-006) | [OBJ-006][obj6] | The schema accepts incorrect units and empty results |
-| [CK-007](#ck-007) | [OBJ-002][obj2] | The result can contradict the declared force source |
-| [CK-008](#ck-008) | [OBJ-005][obj5] | How should readers interpret power and work magnitudes? |
-| [CK-009](#ck-009) | — | Where should the work integral start and end? |
-| [CK-010](#ck-010) | — | Should mean power equal work divided by duration? |
+| ID | Related objection | Finding or question | Observed at `7b099e7` |
+| --- | --- | --- | --- |
+| [CK-001](#ck-001) | [OBJ-003][obj3] | A single joint counted as a full squat chain | Refused partial chain |
+| [CK-002](#ck-002) | [OBJ-005][obj5] | Scoring accepted recordings with no overlap | Refused disjoint times |
+| [CK-003](#ck-003) | [OBJ-003][obj3] | Depth paired a right hip with a left knee | Refused incomplete pairs |
+| [CK-004](#ck-004) | [OBJ-003][obj3], [OBJ-004][obj4] | A knee-angle estimate passed as a sanctioned squat | Refused sanctioned scoring |
+| [CK-005](#ck-005) | [OBJ-003][obj3] | A wall ball counted without a recorded hit | Refused wall balls |
+| [CK-006](#ck-006) | [OBJ-006][obj6] | The schema accepts incorrect units and empty results | All three still accepted |
+| [CK-007](#ck-007) | [OBJ-002][obj2] | The default force model contradicted the declared source | Unstated model omitted |
+| [CK-008](#ck-008) | [OBJ-005][obj5] | How should readers interpret power and work magnitudes? | Worked example |
+| [CK-009](#ck-009) | — | Where should the work integral start and end? | Window changed |
+| [CK-010](#ck-010) | — | Should mean power equal work divided by duration? | Values still differ |
+| [CK-011](#ck-011) | [OBJ-006][obj6] | A negative load produces a bodyweight result | Fails schema 0.2 |
+| [CK-012](#ck-012) | [OBJ-003][obj3] | An empty confidence path allows a reference score | Fails schema 0.2 |
 
 [Reproduce the checks](#reproduce-the-checks) · [Update the log](#update-the-log)
 
@@ -29,6 +31,8 @@ CK-001 through CK-010 come from the Codex review of [`6b6d3ee`][revision]. Sourc
 
 **Proposed check** — Remove each required column in turn. The result should identify what's missing and exclude the incomplete effort from standard totals. The complete control should still score.
 
+**Ran at `7b099e7`** — With only the right knee moment, the scorer listed the five missing columns and wrote no result. The complete control scored 144.7785 J.
+
 ### CK-002
 
 **Ran** — Shifting the entire moment recording 100 seconds later left the score at 146.58 J. The records had no overlap.
@@ -36,6 +40,8 @@ CK-001 through CK-010 come from the Codex review of [`6b6d3ee`][revision]. Sourc
 **Judged** — [Moment interpolation][chain] and [marker interpolation][depth] extend endpoint values outside the recording.
 
 **Proposed check** — Require finite, increasing timestamps and coverage of each scored window. Check disjoint recordings, missing endpoints and gaps within an effort. Report the unsupported interval.
+
+**Ran at `7b099e7`** — The 100 s shift caused a refusal for missing coverage of the 0.50–2.02 s window. No result was written.
 
 ### CK-003
 
@@ -45,6 +51,8 @@ CK-001 through CK-010 come from the Codex review of [`6b6d3ee`][revision]. Sourc
 
 **Proposed check** — An unmatched marker must never turn a failed attempt into a pass. Define the landmark and how to combine complete left and right pairs.
 
+**Ran at `7b099e7`** — Both the left-only case and the added right hip case were refused. Each side now needs its own hip and knee markers.
+
 ### CK-004
 
 **Ran** — With no markers, `--profile sanctioned` returned `valid=true` and `review_flag=false` using the 90° knee-angle proxy.
@@ -53,6 +61,8 @@ CK-001 through CK-010 come from the Codex review of [`6b6d3ee`][revision]. Sourc
 
 **Proposed check** — Separate training estimates, missing evidence and measured failures in the export. Withhold sanctioned totals when depth or the required uncertainty review cannot be verified.
 
+**Ran at `7b099e7`** — Without markers, the scorer refused both profiles. The training message identified missing marker positions. The sanctioned message listed provisional uncertainty among the reasons.
+
 ### CK-005
 
 **Ran** — With all ten moments and paired markers, `wall_ball@1` reported a valid rep with no target input.
@@ -60,6 +70,8 @@ CK-001 through CK-010 come from the Codex review of [`6b6d3ee`][revision]. Sourc
 **Judged** — [PR #1][initial] documented the missing ball-contact and target logic. The [movement file][wall] requires a hit, yet the [scorer][validity] counts depth alone.
 
 **Proposed check** — Disable wall-ball scoring until the scorer can evaluate the contact and hit rules. Test a missing signal, a confirmed miss, a hit outside the window and a confirmed hit inside it.
+
+**Ran at `7b099e7`** — The scorer refused the standard and named the unsupported contact, target and validity rules. This prevents a false pass. It leaves hit detection untested.
 
 ## Result format
 
@@ -71,6 +83,8 @@ CK-001 through CK-010 come from the Codex review of [`6b6d3ee`][revision]. Sourc
 
 **Proposed check** — Require the correct unit for each metric and the core fields for scored efforts and totals. Reject each of the three changes while accepting the original. Check the count and sums against eligible efforts in code.
 
+**Ran at `7b099e7`** — Schema 0.2 still accepted all three changes. The original control passed validation too.
+
 ### CK-007
 
 **Ran** — With `--grf-input measured`, the result said both `measured` and `GRF from muscle-driven simulation`.
@@ -78,6 +92,8 @@ CK-001 through CK-010 come from the Codex review of [`6b6d3ee`][revision]. Sourc
 **Judged** — The [result writer][metadata] also assumes device, calibration and contact details and copies local paths that could identify an athlete. `--load-kg` records the load. The input moments must already reflect it.
 
 **Proposed check** — Compare exports for each force source. They should agree across fields, label assumptions, omit unknown optional details and use anonymous input identifiers.
+
+**Ran at `7b099e7`** — The result kept `measured` and omitted the unstated force model. **Judged** — [Source paths][paths] are still copied into the result. Check for identifying details before sharing an export.
 
 ## Questions for the specification
 
@@ -95,6 +111,8 @@ CK-001 through CK-010 come from the Codex review of [`6b6d3ee`][revision]. Sourc
 
 **Proposed decision** — Specify whether the 165° threshold also sets the integration boundaries or only verifies lockout. Publish expected start and end samples for one example.
 
+**Ran at `7b099e7`** — The [lockout rule][lockout] now includes 3° of hysteresis. The window moved to 0.50–2.02 s. Unfiltered work inside it was 144.8156 J of 167.5516 J, leaving 13.6% outside for this motion.
+
 ### CK-010
 
 **Ran** — The synthetic rep reported 95.127 W mean power. Work divided by duration gave 95.1803 W.
@@ -103,19 +121,40 @@ CK-001 through CK-010 come from the Codex review of [`6b6d3ee`][revision]. Sourc
 
 **Proposed decision** — Define the time average as CWM divided by elapsed time. Check that mean power times duration recovers CWM within rounding tolerance, including on unevenly spaced samples.
 
+**Ran at `7b099e7`** — The reported mean was 95.2143 W. Work divided by duration was 95.2490 W.
+
+## Input checks
+
+### CK-011
+
+**Ran at `7b099e7`** — With `--load-kg -1`, the scorer exited successfully, counted one rep and recorded `bodyweight` with a mass of −1 kg. The [schema][mass] requires a nonnegative load and rejected the file.
+
+**Proposed check** — Reject negative or nonfinite loads before writing a result. Keep zero as a valid bodyweight control.
+
+### CK-012
+
+**Ran at `7b099e7`** — For `--profile reference`, omitting `--marker-confidence` caused a refusal. Passing `--marker-confidence ""` instead counted one rep and listed `keypoints.confidence_min` under `rules_not_checked`. The [schema][training] only allows that field in training and rejected the export.
+
+**Judged** — The [argument check][confidence] treats only `None` as missing, but the loader also skips an empty string. A quoted empty shell variable can produce this case.
+
+**Proposed check** — Handle missing and empty confidence paths consistently. A reference run with either input should refuse and write no result.
+
 ## Reproduce the checks
 
-Run these commands from the repository root on a branch that includes the [manual review script](validation/scripts/review_check.py). The script uses temporary synthetic inputs and the real SciPy filter. It checks the controls and prints the other observations for manual comparison. It does not provide the saved reference result requested in [OBJ-006][obj6]. Only the review script needs `jsonschema`.
+Run from the repository root. The [manual review script](validation/scripts/review_check.py) uses temporary synthetic inputs and the real SciPy filter. Compare the printed cases with their IDs. A successful exit means the controls ran, even when an observation reports `schema=False`. CK-008 is a worked example.
 
 ```sh
 python3 -m pip install -r reference-impl/requirements.txt 'jsonschema>=4'
 python3 validation/scripts/review_check.py
+python3 reference-impl/test_chainkinetics_ref.py
 python3 validation/scripts/rep_check.py validation/data/opencap-processing-example/squats1_videoAndMocap.mot
 ```
 
-**Ran** — The review used Python 3.12.14, NumPy 2.3.5, SciPy 1.17.0, PyYAML 6.0.3 and jsonschema 4.26.0. Compare each numbered line with the entry above. CK-008 is a worked example.
+**Ran** — Python 3.12.14, NumPy 2.3.5, SciPy 1.17.0, PyYAML 6.0.3 and jsonschema 4.26.0.
 
-- The synthetic control gave 92.4 N·m·s, matching six moments of 10 N·m over 1.54 s. Filtered CWM was 146.5777 J. Degree and radian inputs gave identical rounded totals.
+- At [`6b6d3ee`][revision], the original control gave 146.5777 J and 92.4 N·m·s. The [original script][original] preserves the inputs for that version.
+- Against [`7b099e7`][recheck], the updated script supplies a load, tier, force source and 0.01 m of depth uncertainty. Both degree and radian controls gave 144.7785 J and 91.2 N·m·s. Six moments of 10 N·m over 1.52 s give exactly that torque-time. Training explicitly marked confidence as unchecked.
+- All 30 reference tests passed. These include a known-answer squat and schema checks. The saved reference result requested in [OBJ-006][obj6] is still absent.
 - The included OpenCap example had 801 frames and five attempts. None passed the 90° proxy. The deepest interior knee angle was 92.6°.
 
 **Not checked** — The example has no measured joint moments or independent depth labels. Accuracy on athletes and the uncertainty estimates remain unverified. Synthetic controls test software behavior only.
@@ -146,3 +185,10 @@ python3 validation/scripts/rep_check.py validation/data/opencap-processing-examp
 [obj4]: OBJECTIONS.md#obj-004--sanctioned-does-not-change-the-computation
 [obj5]: OBJECTIONS.md#obj-005--the-reported-quantities-are-not-yet-the-measurement-they-name
 [obj6]: OBJECTIONS.md#obj-006--nothing-here-checks-the-quantities-or-the-schema
+[recheck]: https://github.com/okronley/ChainKinetics/tree/7b099e7d6d4bff4a0001e82d74574189a86fda3b
+[original]: https://github.com/okronley/ChainKinetics/blob/c631bc855c8d43e195cf5029b2553e3e39d49c41/validation/scripts/review_check.py
+[paths]: https://github.com/okronley/ChainKinetics/blob/7b099e7d6d4bff4a0001e82d74574189a86fda3b/reference-impl/chainkinetics_ref.py#L645-L651
+[lockout]: https://github.com/okronley/ChainKinetics/blob/7b099e7d6d4bff4a0001e82d74574189a86fda3b/reference-impl/chainkinetics_ref.py#L328-L341
+[mass]: https://github.com/okronley/ChainKinetics/blob/7b099e7d6d4bff4a0001e82d74574189a86fda3b/schema/result.schema.json#L100-L109
+[training]: https://github.com/okronley/ChainKinetics/blob/7b099e7d6d4bff4a0001e82d74574189a86fda3b/schema/result.schema.json#L39-L44
+[confidence]: https://github.com/okronley/ChainKinetics/blob/7b099e7d6d4bff4a0001e82d74574189a86fda3b/reference-impl/chainkinetics_ref.py#L553-L566
