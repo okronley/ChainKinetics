@@ -36,6 +36,12 @@
     "efforts",
     "aggregate"
   ],
+  "if": {
+    "properties": { "movement_standard": { "required": ["rules_not_checked"] } }
+  },
+  "then": {
+    "properties": { "profile": { "const": "training" } }
+  },
   "properties": {
     "chainkinetics_version": { "type": "string" },
     "result_schema_version": { "type": "string", "default": "0.2" },
@@ -154,7 +160,13 @@
       "properties": {
         "id": { "type": "string" },
         "version": { "type": "integer" },
-        "ref": { "type": "string", "description": "Canonical '<id>@<version>' per spec 7.1." }
+        "ref": { "type": "string", "description": "Canonical '<id>@<version>' per spec 7.1." },
+        "rules_not_checked": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1,
+          "description": "Rules of the standard that were not run, as paths into its file. Training profile only. Absent when every rule was run."
+        }
       }
     },
 

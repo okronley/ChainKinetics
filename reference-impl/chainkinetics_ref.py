@@ -15,14 +15,16 @@ Computes the three ChainKinetics quantities (spec section 1):
 and gates valid reps using a movement standard (default: back_squat@1, spec 7.2).
 
 A result carries a standard's id only when every rule of that standard was run on complete
-inputs. Otherwise the script stops, says why, and writes nothing.
+inputs. Otherwise the script stops, says why, and writes nothing. There is one exception: a
+training result may go without marker confidence. It then lists the confidence rule under
+movement_standard.rules_not_checked.
 
 INPUTS (OpenSim text formats -- no OpenSim install required):
     --kinematics <.mot/.sto>        joint angles over time
     --kinetics   <.sto>             joint moments over time, columns named <joint>_moment
     --markers    <.trc>             3D marker positions, Y up, for the depth rule
     --marker-confidence <.sto>      confidence from 0 to 1 over time, one column per marker,
-                                    named as in the .trc file
+                                    named as in the .trc file. Optional for training.
     --depth-uncertainty-m <float>   half-width of the uncertainty of the hip-to-knee height
                                     difference, for the review rule (spec 7.3)
     --standard   <.yaml>            movement standard (default: back_squat.yaml)
@@ -362,17 +364,19 @@ def depth_series(std, kin_time, markers, confidence, windows, max_gap):
     """Return (margin in m, confident mask) on the kinematics time base.
 
     margin is knee height minus hip height on the shallower side, so depth is margin >= 0.
-    A frame is confident when every required marker meets its confidence_min.
+    A frame is confident when every required marker meets its confidence_min. Without a
+    confidence table (None) that rule is not checked, and every frame is used.
     """
     frame_dt = float(np.median(np.diff(kin_time)))
     mtime, xyz = markers
-    _, conf_cols, conf_data = confidence
-    conf_time = conf_data[:, conf_cols.index("time")]
     pairs = depth_markers(std, xyz)
-    absent = [m for pair in pairs.values() for m in pair if m not in conf_cols]
-    if absent:
-        raise Refusal("No confidence column for: " + ", ".join(absent))
-    check_coverage("The marker-confidence file", conf_time, windows, frame_dt, max_gap)
+    if confidence is not None:
+        _, conf_cols, conf_data = confidence
+        conf_time = conf_data[:, conf_cols.index("time")]
+        absent = [m for pair in pairs.values() for m in pair if m not in conf_cols]
+        if absent:
+            raise Refusal("No confidence column for: " + ", ".join(absent))
+        check_coverage("The marker-confidence file", conf_time, windows, frame_dt, max_gap)
 
     floors = {kp["name"]: float(kp["confidence_min"]) for kp in std["keypoints"]}
     margins, confident = [], np.ones(len(kin_time), dtype=bool)
@@ -383,6 +387,8 @@ def depth_series(std, kin_time, markers, confidence, windows, max_gap):
             seen = np.isfinite(y)
             check_coverage(f"Marker {name}", mtime[seen], windows, frame_dt, max_gap)
             height[keypoint] = np.interp(kin_time, mtime[seen], y[seen])
+            if confidence is None:
+                continue
             c = conf_data[:, conf_cols.index(name)]
             if not np.all((c >= 0) & (c <= 1)):
                 raise Refusal(f"Confidence for {name} must be between 0 and 1.")
@@ -466,6 +472,8 @@ def sanctioned_gaps(args):
     Marker-based depth and a complete joint chain are already required for every profile.
     """
     gaps = []
+    if args.marker_confidence is None:
+        gaps.append("marker confidence is not recorded (--marker-confidence)")
     if not args.consent_recorded:
         gaps.append("consent is not stated (--consent-recorded)")
     if args.minor is None:
@@ -506,7 +514,8 @@ def parse_args():
     ap.add_argument("--kinetics", required=True, help="OpenSim .sto joint moments")
     ap.add_argument("--markers", help="OpenSim .trc marker positions, for the depth rule")
     ap.add_argument("--marker-confidence",
-                    help="OpenSim-style .sto with one 0-1 confidence column per marker")
+                    help="OpenSim-style .sto with one 0-1 confidence column per marker. "
+                         "Without it, a training result is marked as not checked for confidence.")
     ap.add_argument("--depth-uncertainty-m", type=float,
                     help="Half-width of the uncertainty of the hip-to-knee height difference")
     here = Path(__file__).resolve().parent
@@ -543,8 +552,9 @@ def run(args):
             raise Refusal("A sanctioned result is not possible:\n  - " + "\n  - ".join(gaps))
     needed = [text for value, text in [
         (args.markers, "marker positions (--markers)"),
-        (args.marker_confidence, "marker confidence (--marker-confidence)"),
         (args.depth_uncertainty_m, "depth uncertainty (--depth-uncertainty-m)")] if value is None]
+    if args.marker_confidence is None and args.profile != "training":
+        needed.append("marker confidence (--marker-confidence), which only training can go without")
     if needed:
         raise Refusal(f"{standard_ref(std)} cannot be checked without: " + ", ".join(needed))
     if not 0 < args.depth_uncertainty_m < float("inf"):
@@ -553,7 +563,7 @@ def run(args):
     kin = load_storage(args.kinematics)
     kmom = load_storage(args.kinetics)
     markers = load_trc(args.markers)
-    confidence = load_storage(args.marker_confidence)
+    confidence = load_storage(args.marker_confidence) if args.marker_confidence else None
 
     check_chain(std, kin[1], kmom[1])
     cpm_t, abs_tau_t = build_chain_series(std, kin, kmom)
@@ -591,7 +601,8 @@ def run(args):
                     "depth_source": "marker",
                     **({} if held is None else {"depth_margin_m": round(held, 4)}),
                     "depth_uncertainty_m": args.depth_uncertainty_m,
-                    "all_frames_confident": bool(np.all(confident[i0:i1 + 1])),
+                    **({"marker_confidence": "not_recorded"} if confidence is None else
+                       {"all_frames_confident": bool(np.all(confident[i0:i1 + 1]))}),
                 },
                 "required": {
                     "standard": std["states"]["bottom"]["condition"],
@@ -618,6 +629,10 @@ def run(args):
 
     valid_n = sum(1 for e in efforts if e["valid"])
     review_n = sum(1 for e in efforts if e["review_flag"])
+    not_checked = ["keypoints.confidence_min"] if confidence is None else []
+    if not_checked:
+        warnings.warn("Marker confidence was not recorded, so the standard's confidence rule was "
+                      "not checked. The result says so.")
     calibration = stated(method=args.calibration_method, fiducial=args.fiducial,
                          baseline_band=args.baseline_band)
     unstated = [n for n, _ in STATED_ONLY if getattr(args, n.replace("-", "_")) is None]
@@ -631,8 +646,8 @@ def run(args):
             "reference_impl": REF_IMPL,
             "version": REF_VERSION,
             "generated_at": datetime.now(timezone.utc).isoformat(),
-            "source_files": [args.kinematics, args.kinetics, args.markers,
-                             args.marker_confidence],
+            "source_files": [p for p in [args.kinematics, args.kinetics, args.markers,
+                                         args.marker_confidence] if p],
         },
         "capture": {
             "tier": args.tier,
@@ -665,6 +680,7 @@ def run(args):
             "id": std["movement"],
             "version": int(std["version"]),
             "ref": standard_ref(std),
+            **({"rules_not_checked": not_checked} if not_checked else {}),
         },
         "profile": args.profile,
         "efforts": efforts,
@@ -685,6 +701,8 @@ def run(args):
           f"profile {args.profile})")
     print(f"  chain joints used : {', '.join(std['chain_joints'])}")
     print(f"  reps detected     : {len(reps)}   valid: {valid_n}   held for review: {review_n}")
+    if not_checked:
+        print("  marker confidence : NOT RECORDED -- the standard's confidence rule was not checked")
     print(f"  uncertainty       : +/-{frac*100:.0f}%  (PROVISIONAL -- see docstring)")
     for e in efforts:
         m = e["metrics"]

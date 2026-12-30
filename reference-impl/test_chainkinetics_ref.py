@@ -170,7 +170,7 @@ class UnreadRules(Case):
                     "confidence_aggregation: 'mean'", "uncertainty_to_passfail is missing")
 
     def test_depth_inputs_are_required(self):
-        for option in ("--markers", "--marker-confidence", "--depth-uncertainty-m"):
+        for option in ("--markers", "--depth-uncertainty-m"):
             with self.subTest(option):
                 value = self.args.pop(option)
                 self.refuse("back_squat@1 cannot be checked", option)
@@ -213,6 +213,51 @@ class Depth(Case):
         self.refuse("between 0 and 1")
         del self.confidence["RHJC_study"]
         self.refuse("No confidence column for: RHJC_study")
+
+
+class ConfidenceNotRecorded(Case):
+    def setUp(self):
+        super().setUp()
+        del self.args["--marker-confidence"]
+
+    def test_training_scores_and_says_so(self):
+        result = self.score()
+        self.assertEqual(result["movement_standard"]["rules_not_checked"],
+                         ["keypoints.confidence_min"])
+        effort, = result["efforts"]
+        self.assertTrue(effort["valid"])
+        self.assertAlmostEqual(effort["metrics"]["ctt"]["value"], CTT, places=3)
+        measured = effort["validity_detail"]["measured"]
+        self.assertEqual(measured["marker_confidence"], "not_recorded")
+        self.assertNotIn("all_frames_confident", measured)
+        self.assertNotIn("confidence.sto", result["generated_by"]["source_files"])
+        self.assertIn("NOT RECORDED", self.run_script().stdout)
+
+    def test_the_other_depth_rules_still_apply(self):
+        self.markers["LHJC_study"] = HIP + 0.05
+        self.assertEqual(self.score()["efforts"][0]["uncounted_reason"], "did not reach required depth")
+        self.markers["LHJC_study"] = HIP
+        self.args["--depth-uncertainty-m"] = "0.04"
+        self.assertTrue(self.score()["efforts"][0]["review_flag"])
+
+    def test_other_profiles_are_refused(self):
+        self.args["--profile"] = "reference"
+        self.refuse("--marker-confidence")
+        self.args["--profile"] = "sanctioned"
+        self.refuse("marker confidence is not recorded")
+
+    def test_schema_allows_the_mark_in_training_only(self):
+        result = self.score()
+        for profile in ("sanctioned", "reference"):
+            self.assertFalse(SCHEMA.is_valid({**result, "profile": profile}))
+
+    def test_recorded_confidence_carries_no_mark(self):
+        self.args["--marker-confidence"] = "confidence.sto"
+        result = self.score()
+        self.assertNotIn("rules_not_checked", result["movement_standard"])
+        measured = result["efforts"][0]["validity_detail"]["measured"]
+        self.assertTrue(measured["all_frames_confident"])
+        self.assertNotIn("marker_confidence", measured)
 
 
 class TimeCoverage(Case):
