@@ -36,7 +36,7 @@ keypoints:
   - name: hip_crease
     definition: hip joint center height (proxy for the hip crease), vertical (gravity) axis
     # OpenCap augmented-marker names first (RHJC_study/LHJC_study = hip joint centers);
-    # the reference impl uses the first name present, so the older guesses stay as fallbacks.
+    # the reference impl uses the first name present on each side, and needs both sides.
     opencap_marker: [RHJC_study, LHJC_study, RHJC, LHJC]
     confidence_min: 0.80
   - name: knee_top
@@ -67,7 +67,7 @@ states:
     # depth standard: hip crease at or below the top of the knee (vertical axis)
     condition: "hip_crease_y <= knee_top_y"
     min_frames: 2
-    # proxy used ONLY if no marker (.trc) file is supplied (reference impl warns):
+    # a rough estimate for recordings without markers. The reference impl never scores it:
     proxy_condition: "knee_angle_interior_deg <= 90"
 
 sequence: [top, bottom, top]

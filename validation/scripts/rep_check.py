@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Run only the kinematics half of chainkinetics_ref.py (rep segmentation + knee-angle depth proxy)
 on a real OpenCap .mot. No joint moments exist in this file, so CPM/CWM/CTT are NOT computed."""
-import sys, importlib.util, warnings
+import sys, importlib.util
 from pathlib import Path
 import numpy as np, yaml, types
 # scipy is not installed here; rep segmentation never filters, so stub scipy.signal so the module imports.
@@ -21,12 +21,14 @@ print(f"frames {len(t)}, {t[0]:.2f}-{t[-1]:.2f}s, dt {np.mean(np.diff(t)):.4f}s"
 print(f"interior knee angle: min {interior.min():.1f}  max {interior.max():.1f}  (lockout thr 165)")
 for c in ("knee_angle_r","knee_angle_l","hip_flexion_r","ankle_angle_r"):
     x = data[:, cols.index(c)]; print(f"  {c}: {x.min():.1f}..{x.max():.1f} deg")
-with warnings.catch_warnings(record=True) as w:
-    warnings.simplefilter("always")
-    ok, src = ck.depth_valid_mask(std, t, None, interior)
-reps = ck.segment_reps(std, t, interior, ok)
-print(f"depth source {src}; reps detected {len(reps)}")
-for r in reps: print("  rep", r["window"], "valid" if r["valid_depth"] else "NO-REP")
+# Knee-angle depth estimate only: this file has no markers, so the written depth rule cannot run.
+bottom = std["states"]["bottom"]
+proxy_max = float(bottom["proxy_condition"].split("<=")[-1])
+reps = ck.rep_windows(std, interior)
+print(f"depth source proxy (<= {proxy_max:g} deg, not the written standard); reps detected {len(reps)}")
+for i0, i1 in reps:
+    ok = ck.contiguous_runs(interior[i0:i1 + 1] <= proxy_max, bottom["min_frames"])
+    print("  rep", (float(t[i0]), float(t[i1])), "proxy depth" if ok else "NO-REP")
 # local minima of interior angle = squat bottoms
 def find_peaks(x, prominence):
     out=[]
