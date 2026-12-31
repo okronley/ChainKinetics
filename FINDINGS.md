@@ -4,6 +4,8 @@
 
 CK-001 through CK-010 preserve the original review of [`6b6d3ee`][revision]. The last column summarizes the rerun. Each update names the revision checked. [OBJECTIONS.md](OBJECTIONS.md) records the status of each objection and the maintainer’s decisions.
 
+CK-013 through CK-015 were added against [`243a32a`][head]. They were judged from the files named in each entry. Nothing in them was run.
+
 | ID | Related objection | Finding or question | Observed at `7b099e7` |
 | --- | --- | --- | --- |
 | [CK-001](#ck-001) | [OBJ-003][obj3] | A single joint counted as a full squat chain | Refused partial chain |
@@ -18,6 +20,9 @@ CK-001 through CK-010 preserve the original review of [`6b6d3ee`][revision]. The
 | [CK-010](#ck-010) | — | Should mean power equal work divided by duration? | Values still differ |
 | [CK-011](#ck-011) | [OBJ-006][obj6] | A negative load produces a bodyweight result | Fails schema 0.2 |
 | [CK-012](#ck-012) | [OBJ-003][obj3] | An empty confidence path allows a reference score | Fails schema 0.2 |
+| [CK-013](#ck-013) | — | The objections file still describes the scorer from before #5 | Not updated at `243a32a` |
+| [CK-014](#ck-014) | [OBJ-003][obj3] | OpenCap does not export the confidence the standard requires | No confidence in the IK path |
+| [CK-015](#ck-015) | [OBJ-003][obj3] | IK weights do not protect the two markers the depth rule reads | Weight budget counted |
 
 [Reproduce the checks](#reproduce-the-checks) · [Update the log](#update-the-log)
 
@@ -143,6 +148,36 @@ CK-001 through CK-010 preserve the original review of [`6b6d3ee`][revision]. The
 
 **Ran at `4860c26`** — `--marker-confidence ""` was refused in the training, reference and sanctioned profiles, with no result written. Omitting the option still refuses a reference run and still marks a training result. The [input check][inputs] refuses any text option given blank. Same command as CK-011.
 
+## Capture and inverse kinematics
+
+### CK-013
+
+**Judged** — At `243a32a`, [OBJECTIONS.md](OBJECTIONS.md) still says the script scores the 90° proxy as `back_squat@1`, never reads `hysteresis_deg` or `confidence_min`, hardcodes `review_flag` false, and treats `sanctioned` as a label. The squat file now says the proxy is never scored. CK-001 through CK-005, CK-011 and CK-012 record refusals after [#5](https://github.com/okronley/ChainKinetics/pull/5) and [#7](https://github.com/okronley/ChainKinetics/pull/7). OBJ-007 still says `SECURITY.md` is the GitHub template after [#8](https://github.com/okronley/ChainKinetics/pull/8) added policy files. The objection text was not updated. An agent that reads only the objections will redo work that already landed, or miss the gap that is actually left.
+
+**Not checked** — The current text of `SECURITY.md` was not compared with the template. No objection was closed. Only the maintainer closes one, and the original paragraph stays.
+
+**Proposed check** — Under each affected objection, append the revision that changed the behavior and either leave it open with the remaining gap or close it with a reason.
+
+### CK-014
+
+**Judged** — [back_squat.yaml](movement-standards/back_squat.yaml) sets `confidence_min: 0.80` on the hip and the knee and aggregates by the minimum. OpenCap's pose step has a per-keypoint confidence. The file passed to inverse kinematics is the augmented `.trc`. A TRC stores positions. [Setup_IK.xml](https://github.com/opencap-org/opencap-core/blob/main/opensimPipeline/IK/Setup_IK.xml) gives every listed marker a constant weight. Nothing in that path scales the weight by confidence. Per CK-012, a reference result needs a separate confidence file, and a training result marks the rule unchecked when that file is omitted.
+
+**Not checked** — No OpenCap session was downloaded, and no video was processed. A confidence sidecar could exist outside `opencap-core`.
+
+**Proposed check** — From one OpenCap session, produce the file that carries a 0–1 confidence for `RHJC_study` and `r_knee_study` at each frame, or record that no such file is produced and that a reference score cannot be claimed from an OpenCap export.
+
+### CK-015
+
+**Judged** — The squat file already names `RHJC_study` and `r_knee_study`, and it already says a knee center would be the midpoint of the lateral and medial markers, which the script does not compute. Inverse kinematics is a separate fit. OpenSim minimizes the sum of `Wᵢ ‖mᵢ − mᵢᵉˣᵖ‖²`, with the XML weight as `Wᵢ` and not squared again, plus coordinate terms ([InverseKinematicsSolver.h](https://github.com/opensim-org/opensim-core/blob/master/OpenSim/Simulation/InverseKinematicsSolver.h)). The default OpenCap setup has no coordinate tasks. `constraint_weight` is `Inf`. `report_marker_locations` is false, so the `.mot` contains no residual.
+
+Weights in that file: calcanei 60×2 = 120, knees 30×4 = 120, ankles 30×4 = 120, forefoot 30×4 = 120, ASIS, PSIS and both hip joint centers 25×6 = 150, upper body 5×11 = 55, thigh and shank clusters 4×12 = 48. The sum is 733. The two hip joint centers are 50 of it. The four pelvis landmarks are 100. One lateral knee is 30, equal to its medial pair and half of one heel. At equal cost the allowed residual scales with `1/√W`, so a thigh-cluster marker may sit about `√(60/4) ≈ 3.9` times farther off than a heel.
+
+`opencap-core` uses this setup unless the model name contains `shoulder`, in which case it uses `Setup_IK_shoulder.xml`. OpenPose and MMPose share it. Depth is then taken again from hip and lateral-knee height. Those two markers can lose the fit, and the depth test still uses them. A NaN in the `.trc` drops that marker for that frame and OpenSim still writes angles. CK-002 records the opposite reaction here: a coverage gap refuses the result.
+
+**Not checked** — `Setup_IK_shoulder.xml` was not opened. No squat was solved, so the size of the miss on a real trial is unknown. The OpenSim version pinned by OpenCap was not checked. The objective was read from the current solver header.
+
+**Proposed check** — On one squat, record the IK marker errors for `RHJC_study`, `r_knee_study` and `r_mknee_study`. Either define depth on the model markers after the solve and keep those errors, or state in the movement file that depth is independent of the IK fit and that a disagreement is accepted.
+
 ## Reproduce the checks
 
 Run from the repository root. The [manual review script](validation/scripts/review_check.py) uses temporary synthetic inputs and the real SciPy filter. Compare the printed cases with their IDs. A successful exit means the controls ran, even when an observation reports `schema=False`. CK-008 is a worked example.
@@ -161,7 +196,7 @@ python3 validation/scripts/rep_check.py validation/data/opencap-processing-examp
 - All 30 reference tests passed. These include a known-answer squat and schema checks. The saved reference result requested in [OBJ-006][obj6] is still absent.
 - The included OpenCap example had 801 frames and five attempts. None passed the 90° proxy. The deepest interior knee angle was 92.6°.
 
-**Not checked** — The example has no measured joint moments or independent depth labels. Accuracy on athletes and the uncertainty estimates remain unverified. Synthetic controls test software behavior only.
+**Not checked** — The example has no measured joint moments or independent depth labels. Accuracy on athletes and the uncertainty estimates remain unverified. Synthetic controls test software behavior only. CK-013 through CK-015 were not run.
 
 ## Update the log
 
@@ -197,3 +232,4 @@ python3 validation/scripts/rep_check.py validation/data/opencap-processing-examp
 [training]: https://github.com/okronley/ChainKinetics/blob/7b099e7d6d4bff4a0001e82d74574189a86fda3b/schema/result.schema.json#L39-L44
 [confidence]: https://github.com/okronley/ChainKinetics/blob/7b099e7d6d4bff4a0001e82d74574189a86fda3b/reference-impl/chainkinetics_ref.py#L553-L566
 [inputs]: https://github.com/okronley/ChainKinetics/blob/4860c2667159512ffccd3808ba0dfc18280140a8/reference-impl/chainkinetics_ref.py#L546-L561
+[head]: https://github.com/okronley/ChainKinetics/tree/243a32a7c2fbc7c33653ddd05fae54bf4b76bb7c
