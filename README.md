@@ -10,7 +10,7 @@ An open standard for reporting full-chain mechanical output in SI units, aimed a
 
 ## Status
 
-Draft. The reference implementation reports placeholder uncertainty, not validated error propagation, so do not use its numbers for ranking. For the same reason it cannot write a `sanctioned` result yet. The full specification text is not in this repository yet.
+Draft. The reference implementation reports placeholder uncertainty, not validated error propagation, so do not use its numbers for ranking. For the same reason it cannot write a `sanctioned` result yet. The full specification text is not in this repository yet. ChainKinetics is a draft mechanical measurement standard, not a medical device, clinical assessment, or injury-prevention tool.
 
 Open objections, and what would settle each, are in `OBJECTIONS.md`. Read that file before changing the schema, a movement standard, or the reference implementation.
 
@@ -84,3 +84,9 @@ python3 validation/scripts/rep_check.py validation/data/opencap-processing-examp
 - Standard text, schema and movement standards: CC0 1.0 (`LICENSES/CC0-1.0.txt`)
 - Code: Apache 2.0 (`LICENSE`)
 - OpenCap example recording: Apache 2.0, from stanfordnmbl/opencap-processing. See the notice and license beside the file.
+
+## Contributing, naming and security
+
+- Contributing, license split and DCO sign-off: [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md)
+- Naming, conformance and third-party marks: [TRADEMARKS.md](TRADEMARKS.md)
+- Security and athlete-privacy reporting: [SECURITY.md](SECURITY.md)
