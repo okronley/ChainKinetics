@@ -44,6 +44,7 @@ The values above are examples, not recommendations.
 
 A result names a standard only when every rule of that standard was run, apart from marker confidence in training as described above. Otherwise the script says what is wrong and writes nothing. It refuses when:
 
+- a number cannot be true, such as a negative load, or an option is given blank. A load of 0 is a bodyweight squat.
 - a joint of the standard has no angle or no moment column
 - the standard has a rule the script does not carry out, as `wall_ball.yaml` does
 - markers or depth uncertainty are missing, or marker confidence is missing outside training. A knee angle is never used in place of the depth rule.

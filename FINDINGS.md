@@ -131,6 +131,8 @@ CK-001 through CK-010 preserve the original review of [`6b6d3ee`][revision]. The
 
 **Proposed check** — Reject negative or nonfinite loads before writing a result. Keep zero as a valid bodyweight control.
 
+**Ran at `4860c26`** — Loads of −1, `nan` and `inf` were each refused with no result written. A load of 0 still scored as `bodyweight`. The [input check][inputs] now covers body mass, height, depth uncertainty and device count in the same way. Command: `python3 reference-impl/test_chainkinetics_ref.py InvalidInputs`.
+
 ### CK-012
 
 **Ran at `7b099e7`** — For `--profile reference`, omitting `--marker-confidence` caused a refusal. Passing `--marker-confidence ""` instead counted one rep and listed `keypoints.confidence_min` under `rules_not_checked`. The [schema][training] only allows that field in training and rejected the export.
@@ -138,6 +140,8 @@ CK-001 through CK-010 preserve the original review of [`6b6d3ee`][revision]. The
 **Judged** — The [argument check][confidence] treats only `None` as missing, but the loader also skips an empty string. A quoted empty shell variable can produce this case.
 
 **Proposed check** — Handle missing and empty confidence paths consistently. A reference run with either input should refuse and write no result.
+
+**Ran at `4860c26`** — `--marker-confidence ""` was refused in the training, reference and sanctioned profiles, with no result written. Omitting the option still refuses a reference run and still marks a training result. The [input check][inputs] refuses any text option given blank. Same command as CK-011.
 
 ## Reproduce the checks
 
@@ -192,3 +196,4 @@ python3 validation/scripts/rep_check.py validation/data/opencap-processing-examp
 [mass]: https://github.com/okronley/ChainKinetics/blob/7b099e7d6d4bff4a0001e82d74574189a86fda3b/schema/result.schema.json#L100-L109
 [training]: https://github.com/okronley/ChainKinetics/blob/7b099e7d6d4bff4a0001e82d74574189a86fda3b/schema/result.schema.json#L39-L44
 [confidence]: https://github.com/okronley/ChainKinetics/blob/7b099e7d6d4bff4a0001e82d74574189a86fda3b/reference-impl/chainkinetics_ref.py#L553-L566
+[inputs]: https://github.com/okronley/ChainKinetics/blob/4860c2667159512ffccd3808ba0dfc18280140a8/reference-impl/chainkinetics_ref.py#L546-L561

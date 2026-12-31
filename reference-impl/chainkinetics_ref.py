@@ -65,7 +65,7 @@ except ImportError:
     sys.exit("Missing dependency: pyyaml. Run: pip install -r requirements.txt")
 
 REF_IMPL = "chainkinetics_ref.py"
-REF_VERSION = "0.6.1"
+REF_VERSION = "0.6.2"
 
 # NumPy 2.0 renamed trapz -> trapezoid; support both.
 _trapz = getattr(np, "trapezoid", getattr(np, "trapz", None))
@@ -543,7 +543,26 @@ def parse_args():
     return ap.parse_args()
 
 
+def check_inputs(args):
+    """Refuse numbers that cannot be true, and options given blank, such as an unset "$file"."""
+    problems = []
+    for name, limit, limit_ok in [("mass_kg", 0, False), ("height_m", 0, False),
+                                  ("load_kg", 0, True), ("depth_uncertainty_m", 0, False),
+                                  ("devices", 1, True)]:
+        value = getattr(args, name)
+        if value is None:
+            continue
+        if not limit <= value < float("inf") or (value == limit and not limit_ok):
+            problems.append(f"--{name.replace('_', '-')} is {value}, but it must be "
+                            f"{'at least' if limit_ok else 'more than'} {limit} and finite")
+    problems += [f"--{name.replace('_', '-')} is blank" for name, value in vars(args).items()
+                 if isinstance(value, str) and not value.strip()]
+    if problems:
+        raise Refusal("These inputs cannot be used:\n  - " + "\n  - ".join(problems))
+
+
 def run(args):
+    check_inputs(args)
     std = yaml.safe_load(Path(args.standard).read_text())
     check_standard(std)
     if args.profile == "sanctioned":
@@ -557,8 +576,6 @@ def run(args):
         needed.append("marker confidence (--marker-confidence), which only training can go without")
     if needed:
         raise Refusal(f"{standard_ref(std)} cannot be checked without: " + ", ".join(needed))
-    if not 0 < args.depth_uncertainty_m < float("inf"):
-        raise Refusal("--depth-uncertainty-m must be greater than 0.")
 
     kin = load_storage(args.kinematics)
     kmom = load_storage(args.kinetics)

@@ -140,6 +140,34 @@ class CompleteSquat(Case):
         self.assertEqual(len(self.score()["efforts"]), 1)
 
 
+class InvalidInputs(Case):
+    def test_load_must_be_zero_or_more(self):
+        for load in ("-1", "nan", "inf"):
+            with self.subTest(load):
+                self.args["--load-kg"] = load
+                self.refuse("--load-kg is")
+        self.args["--load-kg"] = "0"
+        load = self.score()["external_load"]
+        self.assertEqual((load["type"], load["mass_kg"]), ("bodyweight", 0))
+
+    def test_a_blank_confidence_file_is_refused_in_every_profile(self):
+        self.args["--marker-confidence"] = ""
+        for profile in ("training", "reference", "sanctioned"):
+            with self.subTest(profile):
+                self.args["--profile"] = profile
+                self.refuse("--marker-confidence is blank")
+
+    def test_other_numbers_and_blanks(self):
+        for option, value in (("--mass-kg", "0"), ("--mass-kg", "-80"), ("--mass-kg", "nan"),
+                              ("--height-m", "0"), ("--height-m", "inf"), ("--devices", "0"),
+                              ("--depth-uncertainty-m", "0"), ("--markers", " "), ("--fiducial", "")):
+            with self.subTest(option=option, value=value):
+                before = dict(self.args)
+                self.args[option] = value
+                self.refuse(f"{option} is")
+                self.args = before
+
+
 class MissingJoints(Case):
     def test_each_missing_moment(self):
         for joint in JOINTS:
