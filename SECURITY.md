@@ -1,21 +1,25 @@
 # Security Policy
 
-## Supported Versions
+## Supported versions
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+ChainKinetics is a pre-release draft with no versioned releases yet. Only the current `main` branch is maintained.
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+## What to report
 
-## Reporting a Vulnerability
+Report:
 
-Use this section to tell people how to report a vulnerability.
+- Security vulnerabilities in the reference implementation (`reference-impl/`), validation scripts, or schema handling (for example, unsafe input parsing or path handling).
+- Accidental inclusion of secrets, credentials, or data or video that could identify an athlete (including minors) anywhere in this repository.
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+For scoring bugs, math questions, or schema gaps that are not security or privacy incidents, open a regular issue or pull request and follow [AGENTS.md](AGENTS.md).
+
+## How to report
+
+Do not post exploit details, secrets, or identifiable athlete data in a public issue or pull request.
+
+- If GitHub Private Vulnerability Reporting is enabled on this repository, use the **Security -> Report a vulnerability** button on GitHub.
+- While Private Vulnerability Reporting is not enabled, open a brief public issue asking `@okronley` for a private contact channel without including sensitive details.
+
+## What to expect
+
+This is a small draft open-source project maintained by `@okronley`. Reports are triaged on a best-effort basis with no fixed response SLA. Confirmed security or privacy issues are coordinated for removal or fix before public disclosure where practical.
